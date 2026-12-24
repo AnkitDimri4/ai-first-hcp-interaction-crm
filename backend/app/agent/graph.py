@@ -17,10 +17,11 @@ from typing import TypedDict, List, Optional
 # ---------------- LLM ----------------
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 llm = ChatGroq(
     api_key=GROQ_API_KEY,
-    model_name="llama-3.3-70b-versatile",
+    model_name=GROQ_MODEL,
     temperature=0.2,
 )
 

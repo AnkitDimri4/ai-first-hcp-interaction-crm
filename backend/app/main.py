@@ -2,6 +2,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.database import Base, engine
 from app.routes import tools as legacy_tools
@@ -27,8 +28,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# Create database tables. Without a database the form filling still works, so say so and carry on
+try:
+    Base.metadata.create_all(bind=engine)
+except SQLAlchemyError as err:
+    print(f"Database not reachable, interactions can't be saved: {type(err).__name__}")
 
 # Include existing tools routes
 app.include_router(legacy_tools.router, prefix="/tools")
