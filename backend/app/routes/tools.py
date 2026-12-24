@@ -53,6 +53,7 @@ class InteractionUpdate(BaseModel):
 # -------------------------
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
@@ -104,9 +105,7 @@ Rules:
 """
 
     payload = {
-        "model": "llama-3.3-70b-versatile",
-        # "model": "llama-3.1-8b-instant",
-        # "model": "gemma2-9b-it",
+        "model": GROQ_MODEL,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
@@ -114,7 +113,7 @@ Rules:
         "temperature": 0.2,
     }
 
-    response = requests.post(GROQ_API_URL, headers=HEADERS, json=payload)
+    response = requests.post(GROQ_API_URL, headers=HEADERS, json=payload, timeout=30)
     data = response.json()
 
     if "choices" not in data:

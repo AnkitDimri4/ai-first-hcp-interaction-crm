@@ -15,11 +15,11 @@ The system follows an **AI-First workflow**, where the user does **not manually 
 
 - FastAPI (API)
 - LangGraph + LangChain (AI agent + tools)
-- Groq LLM – `llama-3.3-70b-versatile`
+- Groq LLM – `openai/gpt-oss-120b` (set `GROQ_MODEL` to use another)
 - PostgreSQL + SQLAlchemy
 - Python 3.10+
 
-> Note: `gemma2-9b-it` from the assignment was decommissioned by Groq, so `llama-3.3-70b-versatile` is used for reliable structured extraction of outcomes, follow-ups, and suggested actions.
+> Note: Groq shut down `gemma2-9b-it` and later `llama-3.3-70b-versatile` (16 August 2026), so the default is now `openai/gpt-oss-120b`.
 
 > Additionally, during testing the smaller models did not reliably extract the required structured CRM fields such as: Key Outcomes / Agreements, Follow-up Actions, AI Suggested Follow-ups
 
@@ -84,17 +84,17 @@ pip install -r requirements.txt
 `requirements.txt` (minimal):
 
 ```txt
-fastapi
-uvicorn
-sqlalchemy
-psycopg2-binary
-pydantic
-python-dotenv
-requests
-langgraph
-langchain
-langchain-core
-langchain-groq
+fastapi==0.168.4
+langchain==1.7.1
+langchain-core==1.9.6
+langchain-groq==1.2.1
+langgraph==1.3.6
+psycopg2-binary==2.9.13
+pydantic==2.14.4
+python-dotenv==1.2.4
+requests==2.34.2
+SQLAlchemy==2.1.10
+uvicorn==0.58.0
 ```
 
 Do **not** commit `venv/`; only commit `requirements.txt`.
