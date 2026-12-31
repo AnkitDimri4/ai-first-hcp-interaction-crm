@@ -1,17 +1,22 @@
 
 from langgraph.graph import StateGraph, END
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
-from langchain_core.tools import tool
+from langchain_core.messages import AnyMessage, SystemMessage
+from langchain_core.tools import ToolException, tool
 from langchain_core.runnables import RunnableConfig
 from langchain_groq import ChatGroq
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.models.interaction import Interaction
 
+import json
 import os
-from typing import TypedDict, List, Optional
+from datetime import datetime
+from typing import Annotated, TypedDict
 
 
 # ---------------- LLM ----------------
@@ -41,125 +46,130 @@ You have these tools:
 When you call get_interactions, read the `summary` returned by the tool
 and include that summary in your answer to the user.
 
-When you edit the most recent interaction, call edit_interaction with interaction_id="latest".
+To change the most recent interaction with edit_interaction, add_followup or update_materials,
+use interaction_id="latest".
 
 Always choose the most appropriate tool based on the user's message.
+Say that something was saved only if a tool result says so.
+Answer in short plain text, without Markdown.
 """
 
 
 # ---------------- DB HELPERS ----------------
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+FIELDS = [column.name for column in Interaction.__table__.columns if column.name != "id"]
 
 
-def get_last_interaction_id() -> Optional[int]:
-    db = next(get_db())
-    last = db.query(Interaction).order_by(Interaction.id.desc()).first()
-    return last.id if last else None
+def find_interaction(db: Session, interaction_id: int | str) -> Interaction:
+
+    query = db.query(Interaction)
+
+    if str(interaction_id).lower() == "latest":
+        interaction = query.order_by(Interaction.id.desc()).first()
+
+    elif str(interaction_id).isdecimal():
+        interaction = query.filter(Interaction.id == int(interaction_id)).first()
+
+    else:
+        raise ToolException('interaction_id must be a number or "latest"')
+
+    if not interaction:
+        raise ToolException("Interaction not found")
+
+    return interaction
+
+
+def get_row(interaction: Interaction) -> dict:
+    return {field: getattr(interaction, field) for field in FIELDS}
+
+
+def save(db: Session, interaction: Interaction, action: str, changed: list[str]):
+    """Save the row and return two results: one for the model and one for /agent/chat."""
+
+    # Read the row back before the commit. A failure after it would look as if nothing was saved
+    db.flush()
+    db.refresh(interaction)
+
+    row = get_row(interaction)
+    interaction_id = interaction.id
+
+    db.commit()
+
+    return (
+        {"message": f"Interaction {action}", "interaction_id": interaction_id, "saved": row},
+        {"id": interaction_id, "action": action, "changed": changed, "row": row},
+    )
+
+
+def update(db: Session, interaction: Interaction, values: dict):
+
+    changed = [field for field in values if values[field] != getattr(interaction, field)]
+
+    if not changed:
+        raise ToolException("No change was needed or found, so the interaction stays as it is")
+
+    for field in changed:
+        setattr(interaction, field, values[field])
+
+    return save(db, interaction, "updated", changed)
+
+
+def explain_tool_error(error: Exception) -> str:
+    """Turn a failed tool call into text, so the model can try again or tell the user."""
+
+    if isinstance(error, ToolException):
+        return str(error)
+
+    # These errors can hold host names, so the details stay in the server log
+    print(f"Tool failed: {error!r}")
+
+    return "Nothing was saved, because the database or the AI service did not work"
 
 
 # ---------------- TOOLS ----------------
 
-@tool("log_interaction")
-def log_interaction_tool(user_text: str) -> dict:
-    """Extract interaction details and create a new interaction."""
+@tool("log_interaction", response_format="content_and_artifact")
+def log_interaction_tool(user_text: str):
+    """Create a new interaction. user_text is what the user wrote about it, word for word."""
 
     from app.routes.tools import extract_fields_from_prompt
-
-    db = next(get_db())
 
     extracted = extract_fields_from_prompt(user_text)
+    row = {field: extracted[field] for field in FIELDS}
 
-    interaction = Interaction(
-        hcp_name=extracted["hcp_name"],
-        interaction_type=extracted["interaction_type"],
-        date=extracted["date"],
-        time=extracted["time"],
-        attendees=extracted["attendees"],
-        topics_discussed=extracted["topics_discussed"],
-        materials_shared=extracted["materials_shared"],
-        sentiment=extracted["sentiment"],
-        follow_up_date=extracted["follow_up_date"],
-        key_outcomes=extracted["key_outcomes"],
-        follow_up_actions=extracted["follow_up_actions"],
-        ai_suggested_followups=extracted["ai_suggested_followups"],
-    )
+    if not any(row.values()):
+        raise ToolException("Nothing was saved, because the text has no interaction details")
 
-    db.add(interaction)
-    db.commit()
-    db.refresh(interaction)
+    try:
+        with SessionLocal() as db:
+            interaction = Interaction(**row)
+            db.add(interaction)
+            return save(db, interaction, "logged", FIELDS)
 
-    return {
-        "message": "Interaction logged",
-        "interaction_id": interaction.id,
-        "data": extracted,
-    }
+    except SQLAlchemyError as err:
+        # No id means not saved. The form can still show the row
+        return explain_tool_error(err), {"id": None, "row": row}
 
 
-@tool("edit_interaction")
-def edit_interaction_tool(instruction: str, interaction_id: int | str) -> dict:
+@tool("edit_interaction", response_format="content_and_artifact")
+def edit_interaction_tool(instruction: str, interaction_id: int | str):
     """Edit an existing interaction."""
-
-    if isinstance(interaction_id, str):
-
-        if interaction_id.lower() == "latest":
-            interaction_id = get_last_interaction_id()
-
-            if interaction_id is None:
-                return {"error": "No interactions found"}
-
-        else:
-            try:
-                interaction_id = int(interaction_id)
-            except ValueError:
-                return {"error": "Invalid interaction_id"}
-
-    db = next(get_db())
-
-    interaction = db.query(Interaction).filter(
-        Interaction.id == interaction_id
-    ).first()
-
-    if not interaction:
-        return {"error": "Interaction not found"}
 
     from app.routes.tools import extract_fields_from_prompt
 
-    extracted = extract_fields_from_prompt(instruction)
+    with SessionLocal() as db:
 
-    updatable_fields = [
-        "hcp_name",
-        "interaction_type",
-        "date",
-        "time",
-        "attendees",
-        "topics_discussed",
-        "materials_shared",
-        "sentiment",
-        "follow_up_date",
-        "key_outcomes",
-        "follow_up_actions",
-        "ai_suggested_followups",
-    ]
+        interaction = find_interaction(db, interaction_id)
 
-    for field in updatable_fields:
-        value = extracted.get(field)
+        # The saved row is in the prompt so that "we also discussed pricing" adds to the topics
+        extracted = extract_fields_from_prompt(
+            f"This interaction is already saved:\n{json.dumps(get_row(interaction), ensure_ascii=False)}\n\n"
+            f"The user wants to change it: {instruction}\n\n"
+            "Return only the fields that change, each with its complete new value: "
+            "when something is added, keep what is already there. Leave every other field empty."
+        )
 
-        if value not in (None, "", []):
-            setattr(interaction, field, value)
-
-    db.commit()
-    db.refresh(interaction)
-
-    return {
-        "message": "Interaction updated",
-        "interaction_id": interaction.id,
-    }
+        return update(db, interaction, {field: extracted[field] for field in FIELDS if extracted[field]})
 
 
 @tool("get_interactions")
@@ -172,14 +182,14 @@ def get_interactions_tool(limit: int | str = 5) -> dict:
     except ValueError:
         limit = 5
 
-    db = next(get_db())
+    with SessionLocal() as db:
 
-    rows = (
-        db.query(Interaction)
-        .order_by(Interaction.id.desc())
-        .limit(limit)
-        .all()
-    )
+        rows = (
+            db.query(Interaction)
+            .order_by(Interaction.id.desc())
+            .limit(limit)
+            .all()
+        )
 
     interactions = []
 
@@ -213,74 +223,30 @@ def get_interactions_tool(limit: int | str = 5) -> dict:
     }
 
 
-@tool("add_followup")
-def add_followup_tool(interaction_id: int | str, follow_up_date: str) -> dict:
-    """Update follow-up date."""
+@tool("add_followup", response_format="content_and_artifact")
+def add_followup_tool(interaction_id: int | str, follow_up_date: str):
+    """Set or move the follow-up date. Write the date as YYYY-MM-DD."""
 
-    if isinstance(interaction_id, str):
+    with SessionLocal() as db:
 
-        if interaction_id.lower() == "latest":
-            interaction_id = get_last_interaction_id()
+        interaction = find_interaction(db, interaction_id)
 
-            if interaction_id is None:
-                return {"error": "No interactions found"}
-
-        else:
-            interaction_id = int(interaction_id)
-
-    db = next(get_db())
-
-    interaction = db.query(Interaction).filter(
-        Interaction.id == interaction_id
-    ).first()
-
-    if not interaction:
-        return {"error": "Interaction not found"}
-
-    interaction.follow_up_date = follow_up_date
-
-    db.commit()
-    db.refresh(interaction)
-
-    return {
-        "message": "Follow-up updated",
-        "follow_up_date": interaction.follow_up_date,
-    }
+        return update(db, interaction, {"follow_up_date": follow_up_date})
 
 
-@tool("update_materials")
-def update_materials_tool(interaction_id: int | str, materials: list[str]) -> dict:
-    """Update materials shared."""
+@tool("update_materials", response_format="content_and_artifact")
+def update_materials_tool(interaction_id: int | str, materials: list[str], replace: bool = False):
+    """Add materials to the ones already shared. Use replace=true only if the user gives the complete new list."""
 
-    if isinstance(interaction_id, str):
+    with SessionLocal() as db:
 
-        if interaction_id.lower() == "latest":
-            interaction_id = get_last_interaction_id()
+        interaction = find_interaction(db, interaction_id)
 
-            if interaction_id is None:
-                return {"error": "No interactions found"}
+        if not replace:
+            old = interaction.materials_shared or []
+            materials = old + [material for material in materials if material not in old]
 
-        else:
-            interaction_id = int(interaction_id)
-
-    db = next(get_db())
-
-    interaction = db.query(Interaction).filter(
-        Interaction.id == interaction_id
-    ).first()
-
-    if not interaction:
-        return {"error": "Interaction not found"}
-
-    interaction.materials_shared = materials
-
-    db.commit()
-    db.refresh(interaction)
-
-    return {
-        "message": "Materials updated",
-        "materials_shared": interaction.materials_shared,
-    }
+        return update(db, interaction, {"materials_shared": materials})
 
 
 # ---------------- TOOL LIST ----------------
@@ -293,7 +259,7 @@ tools = [
     update_materials_tool,
 ]
 
-tool_node = ToolNode(tools)
+tool_node = ToolNode(tools, handle_tool_errors=explain_tool_error)
 
 llm_with_tools = llm.bind_tools(tools)
 
@@ -301,33 +267,24 @@ llm_with_tools = llm.bind_tools(tools)
 # ---------------- AGENT STATE ----------------
 
 class AgentState(TypedDict):
-    messages: List[dict]
+    messages: Annotated[list[AnyMessage], add_messages]
 
 
 # ---------------- AGENT NODE ----------------
 
 def agent_node(state: AgentState, config: RunnableConfig):
 
+    today = datetime.now().strftime("%A, %Y-%m-%d")
+
     messages = [
-        {"role": "system", "content": system_instructions},
+        SystemMessage(f"Today is {today}.\n{system_instructions}"),
         *state["messages"],
     ]
 
     response = llm_with_tools.invoke(messages, config=config)
 
-    # Convert AIMessage → dict
-    message = {
-        "role": "assistant",
-        "content": response.content
-    }
-
-    # If the LLM requested a tool
-    if response.tool_calls:
-        message["tool_calls"] = response.tool_calls
-
-    state["messages"].append(message)
-
-    return state
+    # Keep the message object: route_tools and ToolNode read its tool_calls, and a dict has none
+    return {"messages": [response]}
 
 
 # ---------------- GRAPH ----------------
