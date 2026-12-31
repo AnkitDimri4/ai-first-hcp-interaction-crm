@@ -35,7 +35,9 @@ High-level flow:
    - `add_followup`
    - `update_materials`
 3. Tools read/write the `hcp_interactions` table in PostgreSQL.
-4. Backend returns structured `fields` so the React form auto-fills and updates.
+4. Backend returns a `reply` for the chat and `fields` for the React form:
+   - `reply` lists what the tools really saved. If they saved nothing, it is the model's answer and a line that says so.
+   - `fields` is the saved row, so the form shows what is in the database. It is `{}` when there is nothing new to show.
 
 Main backend layout:
 
@@ -47,7 +49,9 @@ backend/
 │   ├── models/       # SQLAlchemy models (interaction.py)
 │   ├── routes/       # Tool helpers (tools.py)
 │   └── main.py       # FastAPI app + /agent/chat
+├── tests/            # Tests for /agent/chat and the tools
 ├── requirements.txt
+├── requirements-dev.txt  # requirements.txt + what the tests need
 └── README.md
 ```
 
@@ -57,7 +61,7 @@ backend/
 - **edit_interaction** – Update only the fields mentioned (e.g. “Change HCP name to Dr John and sentiment to negative”).
 - **get_interactions** – Fetch recent interactions and return a text summary for the assistant response.
 - **add_followup** – Set or move follow-up dates (supports “latest” interaction).
-- **update_materials** – Replace `materials_shared` for a given interaction.
+- **update_materials** – Add to `materials_shared` of a given interaction, or replace the list when the user gives a complete new one.
 
 Example prompt:
 
@@ -110,6 +114,8 @@ DATABASE_URL=postgresql://user:password@localhost:5432/hcp_crm
 
 You can add a safe `backend/.env.example` with placeholder values.
 
+> Note: Render deletes a free PostgreSQL database about six weeks after it was created (30 days, then 14 days of grace). Without a database the form is still filled, but nothing can be saved and `GET /tools/interactions` returns 500. For a live server, use a free plan without a time limit, such as Neon.
+
 ### 3. Run the Server
 
 ```bash
@@ -128,6 +134,15 @@ Main endpoints:
   - `GET  /tools/interactions`
   - `PUT  /tools/add-followup`
   - `PUT  /tools/update-materials`
+
+### 4. Run the Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests run the real app and tools with a stand-in for the Groq model, so they need no API key. They use a temporary SQLite file. To run them on PostgreSQL, like the live server, set `TEST_DATABASE_URL` to an **empty** database.
 
 
 ---

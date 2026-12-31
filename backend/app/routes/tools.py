@@ -138,9 +138,16 @@ Rules:
     parsed.setdefault("follow_up_actions", "")
     parsed.setdefault("ai_suggested_followups", [])
 
-    parsed["attendees"] = parsed.get("attendees") or []
-    parsed["materials_shared"] = parsed.get("materials_shared") or []
-    parsed["ai_suggested_followups"] = parsed.get("ai_suggested_followups") or []
+    # The model can mix up text and lists. PostgreSQL would save the list "John" as J, o, h, n
+    list_fields = ("attendees", "materials_shared", "ai_suggested_followups")
+
+    for field in list_fields:
+        value = parsed.get(field) or []
+        parsed[field] = value if isinstance(value, list) else [value]
+
+    for field, value in parsed.items():
+        if field not in list_fields and isinstance(value, list):
+            parsed[field] = ", ".join(map(str, value))
 
     return parsed
 

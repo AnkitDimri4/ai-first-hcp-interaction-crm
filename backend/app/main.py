@@ -7,7 +7,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db.database import Base, engine
 from app.routes import tools as legacy_tools
 from app.agent.graph import compiled_graph
-from app.routes.tools import extract_fields_from_prompt
 
 
 app = FastAPI()
@@ -48,30 +47,72 @@ class ChatRequest(BaseModel):
     message: str
 
 
+# One tool at a time, so "latest" can mean the row that was logged just before.
+# 11 steps are 5 tool calls (2 steps each) and the answer. The default is 10,007
+AGENT_CONFIG = {"max_concurrency": 1, "recursion_limit": 11}
+
+
+def describe(saved: dict) -> str:
+    """One line for the chat about a row that is in the database."""
+
+    row = saved["row"]
+
+    if saved["action"] == "logged":
+        details = ", ".join(row[field] for field in ("hcp_name", "interaction_type", "date", "time") if row[field])
+
+    else:
+        changes = []
+
+        for field in saved["changed"]:
+            name = field.replace("_", " ").replace("hcp", "HCP")
+            value = ", ".join(row[field]) if isinstance(row[field], list) else row[field]
+            changes.append(f"{name} is now {value or 'empty'}")
+
+        details = "; ".join(changes)
+
+    return f"✅ Interaction #{saved['id']} {saved['action']}: {details}"
+
+
+# Not async: the agent waits for the model and the database, and would block every other request
 @app.post("/agent/chat")
-async def agent_chat(body: ChatRequest):
+def agent_chat(body: ChatRequest):
 
-    # Send message to LangGraph agent
-    state = {
-        "messages": [
-            {"role": "user", "content": body.message}
-        ]
-    }
+    messages = []
+    results = []
 
-    result = compiled_graph.invoke(state)
+    try:
+        # Send message to LangGraph agent
+        for state in compiled_graph.stream(
+            {"messages": [{"role": "user", "content": body.message}]},
+            AGENT_CONFIG,
+            stream_mode="values",
+        ):
+            messages = state["messages"]
+            results = [m.artifact for m in messages if getattr(m, "artifact", None)]
 
-    # Get assistant response
-    assistant_msg = next(
-        (m for m in reversed(result["messages"]) if m["role"] == "assistant"),
-        None,
-    )
+    except Exception as err:
+        # The model can fail after a tool has saved a row. Then say what was saved, or the user sends it again
+        if not results:
+            raise
 
-    reply_text = assistant_msg["content"] if assistant_msg else "Interaction processed."
+        print(f"The agent stopped early: {err!r}")
 
-    # Extract structured form fields
-    fields = extract_fields_from_prompt(body.message)
+    saved = [result for result in results if result["id"]]
+
+    # The chat goes by what the tools saved, not by what the model says
+    if saved:
+        reply_text = "\n".join([*map(describe, saved), "The form shows the saved record."])
+
+        # The model's words are only needed for the rest: an answer, or a tool that failed
+        if len(saved) < sum(m.type == "tool" for m in messages) and messages[-1].type == "ai":
+            reply_text = f"{reply_text}\n\n{messages[-1].text}".strip()
+    else:
+        reply_text = f"{messages[-1].text}\n\nℹ️ Nothing was saved or changed.".strip()
+
+    # Without a database there is no saved row, but the form can still show what the AI understood
+    shown = saved or results
 
     return {
         "reply": reply_text,
-        "fields": fields,
+        "fields": shown[-1]["row"] if shown else {},
     }
