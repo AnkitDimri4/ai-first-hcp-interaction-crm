@@ -23,6 +23,7 @@ const InteractionForm = () => {
           <div className="form-group">
             <label>Interaction Type</label>
             <select value={interaction.interactionType || ""} disabled>
+              <option value=""></option>
               <option>Meeting</option>
               <option>Call</option>
               <option>Email</option>

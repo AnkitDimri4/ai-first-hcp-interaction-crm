@@ -156,9 +156,9 @@ POST http://localhost:8000/agent/chat
 
 * Extracts structured fields
 * Saves interaction to database
-* Returns extracted data
+* Returns the saved record and a message that says what was saved
 
-4. Redux updates form fields automatically.
+4. Redux updates form fields automatically, and the chat shows the message.
 
 ---
 
@@ -208,6 +208,14 @@ Backend URL:
 
 ```
 http://localhost:8000
+```
+
+---
+
+### 4 Run the Tests
+
+```
+npm test
 ```
 
 ---

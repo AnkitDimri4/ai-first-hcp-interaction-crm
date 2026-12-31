@@ -6,6 +6,7 @@ import { updateField } from "../redux/interactionsSlice";
 const AIChatPanel = () => {
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState([]);
+  const [sending, setSending] = useState(false);
 
   const dispatch = useDispatch();
 
@@ -24,10 +25,11 @@ const AIChatPanel = () => {
     ai_suggested_followups: "aiSuggestedFollowups",
   };
 const handleSend = async () => {
-  if (!prompt.trim()) return;
+  if (!prompt.trim() || sending) return;
 
   const userText = prompt;
   setMessages((prev) => [...prev, { type: "user", text: userText }]);
+  setSending(true);
 
   try {
     const backendURL = process.env.REACT_APP_BACKEND_URL;
@@ -37,55 +39,24 @@ const handleSend = async () => {
 
     const fields = res.data.fields || {};
 
+    // The server sends a whole record or none, so its empty fields clear the previous record
     Object.keys(fieldMap).forEach((key) => {
-      let value = fields[key];
-
-      if (
-        key === "attendees" ||
-        key === "materials_shared" ||
-        key === "ai_suggested_followups"
-      ) {
-        value = value || [];
-      }
-
-      const isEmptyArray = Array.isArray(value) && value.length === 0;
-      const isEmptyStringOrNull =
-        value === "" || value === null || value === undefined;
-
-      if (!isEmptyArray && !isEmptyStringOrNull) {
+      if (key in fields) {
         dispatch(
           updateField({
             field: fieldMap[key],
-            value,
+            value: fields[key],
           })
         );
       }
     });
 
-    // Decide message type: log vs edit (simple heuristic based on wording)
-    const lower = userText.toLowerCase();
-    let replyText;
-
-    if (
-      lower.includes("update the last interaction") ||
-      lower.includes("change the time") ||
-      lower.includes("set the follow-up date") ||
-      lower.includes("move the follow-up") ||
-      lower.includes("also note that i shared") ||
-      lower.includes("update the materials")
-    ) {
-      replyText =
-        "✅ Changes applied. I’ve updated only the requested fields for the last interaction, keeping all other details the same.";
-    } else {
-      replyText =
-        "✅ Interaction logged successfully. I’ve filled the form with HCP Name, Date, Time, Sentiment, Topics, Materials Shared, and Follow-up details based on your description.";
-    }
-
+    // Only the server knows what was saved, so show its words
     setMessages((prev) => [
       ...prev,
       {
         type: "ai",
-        text: replyText,
+        text: res.data.reply || "Nothing was saved.",
       },
     ]);
 
@@ -96,9 +67,11 @@ const handleSend = async () => {
       ...prev,
       {
         type: "ai",
-        text: "Error processing request",
+        text: "Error processing request. The server did not confirm that anything was saved.",
       },
     ]);
+  } finally {
+    setSending(false);
   }
 };
 
@@ -122,7 +95,9 @@ const handleSend = async () => {
           placeholder="Describe interaction or ask to edit..."
         />
 
-        <button onClick={handleSend}>Send</button>
+        <button onClick={handleSend} disabled={sending}>
+          {sending ? "Sending..." : "Send"}
+        </button>
       </div>
     </div>
   );
