@@ -166,7 +166,8 @@ def edit_interaction_tool(instruction: str, interaction_id: int | str):
             f"This interaction is already saved:\n{json.dumps(get_row(interaction), ensure_ascii=False)}\n\n"
             f"The user wants to change it: {instruction}\n\n"
             "Return only the fields that change, each with its complete new value: "
-            "when something is added, keep what is already there. Leave every other field empty."
+            "when something is added, keep what is already there. Leave every other field empty.",
+            saved_doctor=interaction.hcp_name,
         )
 
         return update(db, interaction, {field: extracted[field] for field in FIELDS if extracted[field]})
