@@ -62,9 +62,17 @@ HEADERS = {
 
 
 # -------------------------
+# Helper: Compare Names
+# -------------------------
+def name_words(name: str) -> set[str]:
+    """ "Dr. Meera Iyer" -> {"meera", "iyer"}"""
+    return set(re.findall(r"\w+", str(name or "").lower())) - {"dr", "doctor", "prof", "professor"}
+
+
+# -------------------------
 # Helper: Extract JSON
 # -------------------------
-def extract_fields_from_prompt(prompt: str):
+def extract_fields_from_prompt(prompt: str, saved_doctor: str = ""):
     today = datetime.now().strftime("%Y-%m-%d")
 
     system_prompt = f"""
@@ -96,7 +104,7 @@ Rules:
   - "25 March" -> YYYY-MM-DD in the correct year
 - Convert time like:
   - "3 PM" -> 15:00
-- attendees should be a list of names
+- attendees should be a list of the other people who were there, without the doctor in hcp_name
 - materials_shared should be a list
 - key_outcomes: brief summary of key outcomes or agreements
 - follow_up_actions: concrete next steps as one string
@@ -148,6 +156,10 @@ Rules:
     for field, value in parsed.items():
         if field not in list_fields and isinstance(value, list):
             parsed[field] = ", ".join(map(str, value))
+
+    # The model can still list the doctor, and the page would say "Also present: Dr Khan" about Dr Khan
+    doctor = name_words(parsed["hcp_name"] or saved_doctor)
+    parsed["attendees"] = [name for name in parsed["attendees"] if not name_words(name) <= doctor]
 
     return parsed
 

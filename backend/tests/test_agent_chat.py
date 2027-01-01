@@ -62,6 +62,39 @@ def test_text_and_lists_mixed_up_by_the_model_are_saved_properly(db, chat):
 
 
 @pytest.mark.parametrize(
+    "doctor, attendees, others",
+    [
+        ("Dr John", ["John"], []),  # the first three are real answers of the model
+        ("Dr Khan", ["Dr Khan"], []),
+        ("Dr. Meera Iyer", ["Dr. Meera Iyer", "Dr. Kabir Nair"], ["Dr. Kabir Nair"]),
+        ("Dr Meera Iyer", ["Dr. Iyer"], []),
+        ("Dr Smith", ["Nurse Smith", "Jane Smith"], ["Nurse Smith", "Jane Smith"]),
+    ],
+)
+def test_the_doctor_is_not_an_attendee_too(db, chat, doctor, attendees, others):
+    """The page lists the attendees as "Also present"."""
+    chat("I met a doctor", [LOG, "Done."], {"hcp_name": doctor, "attendees": attendees})
+
+    [row] = rows(db).values()
+    assert row["attendees"] == others
+
+
+@pytest.mark.parametrize(
+    "extracted, doctor, others",
+    [
+        ({"attendees": ["Dr Jones", "John", "Nurse Anita"]}, "Dr Jones", ["John", "Nurse Anita"]),
+        ({"hcp_name": "Dr Rao", "attendees": ["Dr Rao", "Dr Jones"]}, "Dr Rao", ["Dr Jones"]),
+    ],
+)
+def test_an_edit_does_not_add_the_doctor_either(db, chat, two_rows, extracted, doctor, others):
+    """An edit has only what changes, so the doctor is often named in the saved row alone."""
+    chat("Change it", [("edit_interaction", {"instruction": "x", "interaction_id": "latest"}), "Done."], extracted)
+
+    *_, row = rows(db).values()
+    assert (row["hcp_name"], row["attendees"]) == (doctor, others)
+
+
+@pytest.mark.parametrize(
     "call, extracted, expected",
     [
         (
@@ -95,7 +128,7 @@ def test_an_edit_shows_the_model_the_saved_row(db, chat, two_rows, monkeypatch):
     from app.routes import tools
 
     prompts = []
-    monkeypatch.setattr(tools, "extract_fields_from_prompt", lambda prompt: prompts.append(prompt) or {})
+    monkeypatch.setattr(tools, "extract_fields_from_prompt", lambda prompt, **_: prompts.append(prompt) or {})
     chat("We also discussed pricing", [("edit_interaction", {"instruction": "x", "interaction_id": "latest"}), "?"])
 
     assert "Product X efficiency" in prompts[0]
