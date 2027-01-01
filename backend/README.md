@@ -90,6 +90,7 @@ pip install -r requirements.txt
 
 ```txt
 fastapi==0.168.4
+groq==1.7.0
 langchain==1.7.1
 langchain-core==1.9.6
 langchain-groq==1.2.1
@@ -97,7 +98,6 @@ langgraph==1.3.6
 psycopg2-binary==2.9.13
 pydantic==2.14.4
 python-dotenv==1.2.4
-requests==2.34.2
 SQLAlchemy==2.1.10
 uvicorn==0.58.0
 ```
@@ -118,6 +118,8 @@ You can add a safe `backend/.env.example` with placeholder values.
 For a public demo, add `RESET_TO_DEMO_DATA=true`. Every time the server starts, it **deletes all interactions** and saves 19 made-up visits with 9 doctors. Their dates count from today, so the demo never looks old, and what visitors typed in does not stay. Leave it out everywhere else.
 
 > Note: Render deletes a free PostgreSQL database about six weeks after it was created (30 days, then 14 days of grace). Without a database the assistant still answers, but nothing can be saved and `GET /tools/interactions` returns 500. For a live server, use a free plan without a time limit, such as Neon.
+
+> Note: Groq's free plan takes 10 requests a minute, and a message needs about three. At that limit, the server waits as long as Groq asks for and then goes on, one request after the other. So the answer takes longer, but it does not fail. There is also a limit for the whole day. When that is reached, the chat says so.
 
 ### 3. Run the Server
 

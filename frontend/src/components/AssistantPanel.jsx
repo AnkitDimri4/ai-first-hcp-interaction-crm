@@ -98,7 +98,7 @@ export default function AssistantPanel() {
 
         {isSending && (
           <p className="waiting">
-            {isSlow ? "Still working. The free server can take a minute to wake up." : "Working on it…"}
+            {isSlow ? "Still working. This demo uses free plans, so it can take up to a minute." : "Working on it…"}
           </p>
         )}
       </div>
