@@ -12,6 +12,7 @@ os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "postgresql://nob
 os.environ["GROQ_API_KEY"] = "not-a-real-key"
 os.environ["RESET_TO_DEMO_DATA"] = ""
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
@@ -22,7 +23,6 @@ from app.db import database
 from app.db.database import Base, SessionLocal
 from app.main import app
 from app.models.interaction import Interaction
-from app.routes import tools
 
 
 class StandInModel:
@@ -80,13 +80,11 @@ def chat(monkeypatch):
     """Send a message to /agent/chat. `script` is what the model does, `extracted` the fields it finds."""
 
     def send(message, script, extracted=None):
-        class GroqReply:
-            def json(self):
-                return {"choices": [{"message": {"content": json.dumps(extracted or {})}}]}
+        reply = {"choices": [{"message": {"content": json.dumps(extracted or {})}}]}
 
         send.model = StandInModel(script)
         monkeypatch.setattr(graph, "llm_with_tools", send.model)
-        monkeypatch.setattr(tools.requests, "post", lambda *args, **kwargs: GroqReply())
+        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda *_: httpx.Response(200, json=reply))
         return TestClient(app, raise_server_exceptions=False).post("/agent/chat", json={"message": message})
 
     return send

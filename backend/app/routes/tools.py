@@ -3,10 +3,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.models.interaction import Interaction
-import requests
+from groq import Groq
 import os
 import json
 import re
+import threading
 from dotenv import load_dotenv
 from datetime import datetime
 
@@ -51,14 +52,13 @@ class InteractionUpdate(BaseModel):
 # -------------------------
 # Groq Config
 # -------------------------
-GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
-HEADERS = {
-    "Authorization": f"Bearer {API_KEY}",
-    "Content-Type": "application/json",
-}
+# At the limit of the free plan, Groq says how many seconds to wait. Its client waits and tries again
+groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=30, max_retries=2)
+
+# One request at a time. Otherwise another visitor's request takes the free place while this one waits for it
+groq_turn = threading.Lock()
 
 
 # -------------------------
@@ -112,22 +112,17 @@ Rules:
 - Return ONLY JSON with no extra text
 """
 
-    payload = {
-        "model": GROQ_MODEL,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": prompt},
-        ],
-        "temperature": 0.2,
-    }
+    with groq_turn:
+        answer = groq_client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.2,
+        )
 
-    response = requests.post(GROQ_API_URL, headers=HEADERS, json=payload, timeout=30)
-    data = response.json()
-
-    if "choices" not in data:
-        raise Exception(f"Groq API Error: {data}")
-
-    content = data["choices"][0]["message"]["content"]
+    content = answer.choices[0].message.content
 
     try:
         json_match = re.search(r"\{.*\}", content, re.DOTALL)

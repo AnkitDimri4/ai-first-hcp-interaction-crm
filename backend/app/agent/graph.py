@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from app.db.database import SessionLocal
 from app.models.interaction import Interaction
+from app.routes.tools import groq_turn
 
 import json
 import os
@@ -282,7 +283,8 @@ def agent_node(state: AgentState, config: RunnableConfig):
         *state["messages"],
     ]
 
-    response = llm_with_tools.invoke(messages, config=config)
+    with groq_turn:
+        response = llm_with_tools.invoke(messages, config=config)
 
     # Keep the message object: route_tools and ToolNode read its tool_calls, and a dict has none
     return {"messages": [response]}

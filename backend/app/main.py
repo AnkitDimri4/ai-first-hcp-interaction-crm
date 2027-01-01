@@ -3,6 +3,7 @@ from datetime import date
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from groq import RateLimitError
 from pydantic import BaseModel
 from sqlalchemy import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -112,11 +113,19 @@ def agent_chat(body: ChatRequest):
             results = [m.artifact for m in messages if getattr(m, "artifact", None)]
 
     except Exception as err:
+        print(f"The agent stopped early: {err!r}")
+
+        # Waiting for a few seconds did not help. The free plan also has a limit for the whole day
+        if isinstance(err, RateLimitError) and not results:
+            return {
+                "reply": "This demo uses a free AI plan, and its limit is reached for now. Please try again later."
+                "\n\nℹ️ Nothing was saved or changed.",
+                "fields": {},
+            }
+
         # The model can fail after a tool has saved a row. Then say what was saved, or the user sends it again
         if not results:
             raise
-
-        print(f"The agent stopped early: {err!r}")
 
     saved = [result for result in results if result["id"]]
 
