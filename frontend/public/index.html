@@ -2,19 +2,72 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/icon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <title>HCP Interaction CRM: AI visit notes for medical reps</title>
     <meta
       name="description"
-      content="Web site created using create-react-app"
+      content="Tell the AI assistant about a visit, call or email with a doctor. It fills in the record, sets the follow-up and writes your daily call report."
     />
+    <meta name="author" content="Ankit Dimri" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#15233b" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-    <title>AI_first-hcp-interaction-crm</title>
+
+    <!-- The preview when somebody shares the link, for example on LinkedIn or WhatsApp -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="HCP Interaction CRM" />
+    <meta property="og:url" content="https://ai-first-hcp-interaction-crm.vercel.app/" />
+    <meta property="og:title" content="Visit notes that write themselves" />
+    <meta
+      property="og:description"
+      content="A CRM for medical representatives. Say what happened with a doctor, and an AI assistant fills in the record."
+    />
+    <meta property="og:image" content="https://ai-first-hcp-interaction-crm.vercel.app/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A doctor at a desk, next to the words: Visit notes that write themselves. HCP Interaction CRM"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- The same facts for search engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "HCP Interaction CRM",
+        "url": "https://ai-first-hcp-interaction-crm.vercel.app/",
+        "image": "https://ai-first-hcp-interaction-crm.vercel.app/preview.jpg",
+        "description": "A CRM for medical representatives. Say what happened with a doctor, and an AI assistant fills in the record.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any, in a web browser",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+        "author": {
+          "@type": "Person",
+          "name": "Ankit Dimri",
+          "url": "https://github.com/AnkitDimri4",
+          "sameAs": ["https://linkedin.com/in/ankit-dimri-a6ab98263"]
+        }
+      }
+    </script>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>
+      <main style="max-width: 40rem; margin: 0 auto; padding: 3rem 1.5rem; color: #ffffff">
+        <h1>HCP Interaction CRM: visit notes that write themselves</h1>
+        <p>
+          A CRM for medical representatives. Say what happened with a doctor, and an AI assistant fills in the record,
+          sets the follow-up and writes the daily call report.
+        </p>
+        <p>
+          This page needs JavaScript. You can also read
+          <a href="https://github.com/AnkitDimri4/ai-first-hcp-interaction-crm">how it works on GitHub</a>.
+        </p>
+      </main>
+    </noscript>
     <div id="root"></div>
   </body>
 </html>
