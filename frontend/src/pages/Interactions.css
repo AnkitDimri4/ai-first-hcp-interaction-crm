@@ -1,0 +1,320 @@
+.interactions {
+  height: 100%;
+}
+
+/* ---------- List ---------- */
+
+.list {
+  container-type: inline-size;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.list-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0 1rem 2rem;
+}
+
+.list .nothing {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.month {
+  margin-bottom: 0.375rem;
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 600;
+}
+
+.rows {
+  overflow: hidden;
+  padding: 0;
+}
+
+.rows li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.0625rem 0.75rem;
+  padding: 0.75rem 1rem;
+  outline-offset: -3px;
+  text-decoration: none;
+}
+
+.row:hover {
+  background: #f6f8fb;
+}
+
+.row .avatar {
+  grid-row: 1 / 4;
+  align-self: center;
+}
+
+.row .date,
+.row .due {
+  justify-self: end;
+}
+
+.row .date,
+.row .sentiment {
+  font-size: var(--small);
+}
+
+.row .date,
+.row .topics {
+  color: var(--muted);
+}
+
+.row .topics {
+  grid-column: 2 / -1;
+}
+
+.row .sentiment,
+.row .due {
+  grid-row: 3;
+  align-self: center;
+}
+
+.row .sentiment {
+  grid-column: 2;
+}
+
+.row .due {
+  grid-column: 3;
+}
+
+@container (min-width: 40rem) {
+  .list-body {
+    padding: 0 2.5rem 3rem;
+  }
+}
+
+/* ---------- Record ---------- */
+
+.record {
+  container-type: inline-size;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.record-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 62rem;
+  padding: 0 1rem 2rem;
+}
+
+.cover .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.125rem;
+  font-size: 1rem;
+}
+
+.change-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem 0.75rem 1rem;
+  border-radius: 0.875rem;
+  background: #fff3bf;
+}
+
+.change-bar p {
+  flex: 1 1 14rem;
+}
+
+.due-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0.375rem 0 0.25rem;
+  font-weight: 600;
+}
+
+.follow-up .buttons {
+  margin-top: 0.875rem;
+}
+
+.record dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem 1.5rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.record dl > div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.record dl > div:last-child {
+  padding-bottom: 0;
+}
+
+.record dt {
+  color: var(--muted);
+}
+
+.ideas,
+.record .interaction-links {
+  margin-top: 0.75rem;
+}
+
+.ideas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.ideas li:last-child {
+  padding-bottom: 0;
+}
+
+.record section > .link {
+  display: inline-block;
+  margin-top: 0.75rem;
+}
+
+.facts mark {
+  animation-delay: 0.2s;
+}
+
+.follow-up mark {
+  animation-delay: 0.4s;
+}
+
+.record dl mark {
+  animation-delay: 0.6s;
+}
+
+@container (min-width: 40rem) {
+  .record .cover {
+    --side: 2.5rem;
+  }
+
+  .record-body {
+    gap: 1.25rem;
+    padding: 0 2.5rem 3rem;
+  }
+
+  .record dl > div {
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+}
+
+/* Two cards side by side */
+@container (min-width: 60rem) {
+  .record-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .record-body > :not(.half) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- One of them on small screens, both side by side on large ones ---------- */
+
+.interactions:not(.record-open) > :not(.list),
+.interactions.record-open > .list {
+  display: none;
+}
+
+@media (min-width: 1160px) {
+  .interactions {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+
+  .interactions:not(.record-open) > :not(.list),
+  .interactions.record-open > .list {
+    display: block;
+  }
+
+  .record .back {
+    display: none;
+  }
+
+  @container (min-width: 34rem) {
+    .record .cover-text {
+      padding-top: 1.75rem;
+    }
+  }
+
+  /* Next to a record the list is narrow. It has no photo and no cards */
+  .list {
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .list .cover {
+    background: none;
+    color: var(--ink);
+  }
+
+  .list .cover img,
+  .list .cover p {
+    display: none;
+  }
+
+  .list .cover-text {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 0.875rem 1rem;
+  }
+
+  .list .cover .button {
+    margin: 0;
+    border-color: var(--field);
+  }
+
+  .list .cover h1,
+  .list .cover h2 {
+    font-size: var(--huge);
+  }
+
+  .list-body {
+    margin-top: 0;
+    padding: 0 0 1.5rem;
+  }
+
+  .list .find {
+    padding: 0 1rem;
+    border: 0;
+  }
+
+  .list .nothing,
+  .month {
+    padding: 0 1rem;
+  }
+
+  .rows {
+    border-width: 1px 0;
+    border-radius: 0;
+  }
+
+  .row[aria-current] {
+    background: var(--paper);
+  }
+
+  .row[aria-current] .due:not(.overdue) {
+    background: var(--surface);
+  }
+}

@@ -1,3 +1,5 @@
-# https://www.robotstxt.org/robotstxt.html
+# Search engines may read everything. The pages that show visits ask them not to list them
 User-agent: *
 Disallow:
+
+Sitemap: https://ai-first-hcp-interaction-crm.vercel.app/sitemap.xml

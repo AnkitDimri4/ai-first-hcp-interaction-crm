@@ -10,6 +10,7 @@ import os
 # Set before the app is imported, so the tests never touch the database or the key in .env
 os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or "postgresql://nobody@127.0.0.1:1/none"
 os.environ["GROQ_API_KEY"] = "not-a-real-key"
+os.environ["RESET_TO_DEMO_DATA"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

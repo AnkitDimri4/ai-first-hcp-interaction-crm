@@ -1,0 +1,38 @@
+.doctor .figures .history {
+  gap: 0.375rem;
+  font-size: var(--huge);
+}
+
+.brief h2 {
+  padding-bottom: 0.75rem;
+}
+
+.brief dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem 1.5rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.brief dl > div:last-child {
+  padding-bottom: 0;
+}
+
+.brief dt {
+  color: var(--muted);
+}
+
+.brief .buttons {
+  margin-top: 0.625rem;
+}
+
+.doctor .interaction-links {
+  margin-top: 0.75rem;
+}
+
+@container (min-width: 40rem) {
+  .brief dl > div {
+    grid-template-columns: 8rem minmax(0, 1fr);
+  }
+}

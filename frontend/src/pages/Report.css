@@ -1,0 +1,166 @@
+.days {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.days p {
+  font-size: var(--small);
+}
+
+.days strong {
+  display: block;
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.days .button {
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* There is no earlier or later report */
+.days span.button {
+  background: none;
+  color: #ffffff;
+  opacity: 0.35;
+}
+
+.report ol > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem 2rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.report ol > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.report ol > li:last-child {
+  padding-bottom: 0;
+}
+
+.call-time {
+  display: flex;
+  gap: 0.75rem;
+  color: var(--muted);
+}
+
+.call-time strong {
+  color: var(--ink);
+}
+
+.report ol h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.report h2 a {
+  text-decoration: none;
+}
+
+.report h2 a:hover {
+  text-decoration: underline;
+}
+
+.report h2 .sentiment {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.report dl {
+  margin-top: 0.5rem;
+}
+
+.report dl > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0 1rem;
+}
+
+.report dt {
+  color: var(--muted);
+}
+
+/* The date stays on one line */
+@container (min-width: 34rem) {
+  .report .cover-text {
+    max-width: 60cqw;
+  }
+}
+
+@container (min-width: 40rem) {
+  .days {
+    gap: 1rem;
+  }
+
+  .report ol > li {
+    grid-template-columns: 7rem minmax(0, 1fr);
+  }
+
+  .call-time {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+/* On paper only the report itself */
+@media print {
+  .skip,
+  .top,
+  .assistant,
+  .report .cover img,
+  .report .button {
+    display: none !important;
+  }
+
+  .app,
+  .page,
+  .report .cover {
+    display: block;
+    height: auto;
+    min-height: 0;
+    background: none;
+    color: inherit;
+  }
+
+  main,
+  .page {
+    overflow: visible;
+    background: none;
+  }
+
+  .report .cover-text {
+    padding: 0 0 1.5rem;
+  }
+
+  .report .cover p,
+  .days strong {
+    color: inherit;
+  }
+
+  .report .page-body {
+    margin: 0;
+    padding: 0;
+  }
+
+  .report .card {
+    padding: 0;
+    border: 0;
+  }
+
+  .report ol > li {
+    break-inside: avoid;
+  }
+}

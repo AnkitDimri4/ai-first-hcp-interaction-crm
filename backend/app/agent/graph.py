@@ -147,7 +147,7 @@ def log_interaction_tool(user_text: str):
             return save(db, interaction, "logged", FIELDS)
 
     except SQLAlchemyError as err:
-        # No id means not saved. The form can still show the row
+        # No id means not saved
         return explain_tool_error(err), {"id": None, "row": row}
 
 

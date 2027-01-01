@@ -50,7 +50,7 @@ def test_a_described_meeting_is_saved_exactly_once(db, chat):
     [(row_id, row)] = rows(db).items()
     assert {field: row[field] for field in DR_SMITH} == DR_SMITH
     assert f"Interaction #{row_id} logged: Dr Smith, Meeting, 2026-12-31, 15:00" in answer["reply"]
-    assert answer["fields"] == row  # the form shows the saved row
+    assert answer["fields"] == row  # the page shows the saved row
 
 
 def test_text_and_lists_mixed_up_by_the_model_are_saved_properly(db, chat):
