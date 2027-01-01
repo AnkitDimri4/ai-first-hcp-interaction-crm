@@ -132,7 +132,7 @@ uvicorn app.main:app --reload
 
 Main endpoints:
 
-- `POST /agent/chat` – AI assistant entrypoint (used by frontend)
+- `POST /agent/chat` – AI assistant entrypoint (used by frontend). Takes `message` and `today`, the date where the user is
 - Tool routes (internal use by agent, optional to call directly):
   - `POST /tools/log-interaction`
   - `PUT  /tools/edit-interaction`

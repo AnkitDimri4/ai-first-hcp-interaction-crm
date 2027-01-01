@@ -16,7 +16,6 @@ from app.routes.tools import groq_turn
 
 import json
 import os
-from datetime import datetime
 from typing import Annotated, TypedDict
 
 
@@ -130,12 +129,12 @@ def explain_tool_error(error: Exception) -> str:
 # ---------------- TOOLS ----------------
 
 @tool("log_interaction", response_format="content_and_artifact")
-def log_interaction_tool(user_text: str):
+def log_interaction_tool(user_text: str, config: RunnableConfig):
     """Create a new interaction. user_text is what the user wrote about it, word for word."""
 
     from app.routes.tools import extract_fields_from_prompt
 
-    extracted = extract_fields_from_prompt(user_text)
+    extracted = extract_fields_from_prompt(user_text, config["configurable"]["today"])
     row = {field: extracted[field] for field in FIELDS}
 
     if not any(row.values()):
@@ -153,7 +152,7 @@ def log_interaction_tool(user_text: str):
 
 
 @tool("edit_interaction", response_format="content_and_artifact")
-def edit_interaction_tool(instruction: str, interaction_id: int | str):
+def edit_interaction_tool(instruction: str, interaction_id: int | str, config: RunnableConfig):
     """Edit an existing interaction."""
 
     from app.routes.tools import extract_fields_from_prompt
@@ -168,6 +167,7 @@ def edit_interaction_tool(instruction: str, interaction_id: int | str):
             f"The user wants to change it: {instruction}\n\n"
             "Return only the fields that change, each with its complete new value: "
             "when something is added, keep what is already there. Leave every other field empty.",
+            config["configurable"]["today"],
             saved_doctor=interaction.hcp_name,
         )
 
@@ -276,7 +276,7 @@ class AgentState(TypedDict):
 
 def agent_node(state: AgentState, config: RunnableConfig):
 
-    today = datetime.now().strftime("%A, %Y-%m-%d")
+    today = config["configurable"]["today"].strftime("%A, %Y-%m-%d")
 
     messages = [
         SystemMessage(f"Today is {today}.\n{system_instructions}"),

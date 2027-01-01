@@ -128,7 +128,7 @@ def test_an_edit_shows_the_model_the_saved_row(db, chat, two_rows, monkeypatch):
     from app.routes import tools
 
     prompts = []
-    monkeypatch.setattr(tools, "extract_fields_from_prompt", lambda prompt, **_: prompts.append(prompt) or {})
+    monkeypatch.setattr(tools, "extract_fields_from_prompt", lambda prompt, *_, **__: prompts.append(prompt) or {})
     chat("We also discussed pricing", [("edit_interaction", {"instruction": "x", "interaction_id": "latest"}), "?"])
 
     assert "Product X efficiency" in prompts[0]
@@ -148,6 +148,16 @@ def test_the_model_knows_the_date(db, chat):
     chat("Move the follow-up to next Monday", ["Which one?"])
 
     assert date.today().isoformat() in chat.model.seen[0][0].content
+
+
+@pytest.mark.parametrize("call", [LOG, ("edit_interaction", {"instruction": "It was today", "interaction_id": "latest"})])
+def test_today_is_the_day_of_the_visitor_not_of_the_server(db, chat, two_rows, call):
+    """In India it is already tomorrow for five and a half hours, while a server with UTC still has yesterday."""
+    chat("I met Dr Smith today", [call, "Done."], DR_SMITH, today="2031-05-02")
+
+    assert "Today is Friday, 2031-05-02" in chat.model.seen[0][0].content
+    [[system, _]] = chat.prompts
+    assert "Today is 2031-05-02" in system["content"]
 
 
 def test_a_question_saves_nothing_and_leaves_the_form_alone(db, chat, two_rows):
