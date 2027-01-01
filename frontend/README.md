@@ -5,45 +5,38 @@
 
 This repository contains the **React frontend** for the **AI-First HCP Interaction CRM**, an intelligent Customer Relationship Management system designed for **Life Sciences field representatives** to log and manage interactions with **Healthcare Professionals (HCPs)**.
 
-> - ### The frontend provides a **split-screen interface** where:
->   * #### The **left panel** contains an **AI chat assistant**.
->   * #### The **right panel** displays the **interaction form**.
-
-Instead of manually filling the CRM form, users interact with the **AI assistant using natural language**, and the system automatically extracts and fills structured fields in the form.
+Nobody fills in a form here. Users tell the **AI assistant** about a meeting, call or email in their own words, and it saves a CRM record. The pages show what is saved and what to do next.
 
 This frontend communicates with the **FastAPI backend**, which runs the **LangGraph AI agent** responsible for extracting structured CRM data.
 
 > This project was developed as part of the **Python Developer Internship assessment at AIVOA**.
 
-<img width="450" height="500" alt="image" src="https://github.com/user-attachments/assets/73aec764-dd83-4069-8c5a-97d778c86ac7" />
-<img width="450" height="500" alt="image" src="https://github.com/user-attachments/assets/b44b259c-7a2d-4683-8bd3-12a77f658ecb" />
+<img alt="Four pages on a phone: Today, one doctor, one interaction and the daily call report" src="../docs/phone.webp" />
 
+<sub>The doctors and visits in the picture are made up.</sub>
 
 ---
 
-## UI Layout
+## Pages
 
-The interface follows a **split-screen CRM design**:
+| Address | Page | What it shows |
+|---------|------|---------------|
+| `/` | **Today** | Who to see first and why, the follow-ups of the next 7 days, and doctors without contact for 30 days |
+| `/doctors` | **Doctors** | Every doctor with the last contact, the responses so far and the next follow-up. Filters show who is overdue, due soon or not seen for a long time |
+| `/doctors/smith` | **One doctor** | What happened last time, the next step, and the materials the doctor already has |
+| `/interactions/7` | **Interactions** | The list with search, filters and a spreadsheet to download, and one record next to it. Its follow-up can be added to a calendar |
+| `/report` | **Report** | The daily call report, to copy, share or print |
+| `/about` | **About** | How the assistant works, with an example. It also works while the backend sleeps |
 
-* **AI Chat Panel**
+### The Assistant
 
-  * User enters natural language prompts.
-  * Messages are sent to the backend AI agent.
-  * AI processes the request and extracts structured fields.
+* Takes messages in natural language, typed or dictated.
+* Opens the record that was saved. New values are highlighted and old ones are crossed out.
+* **Undo** puts the old values back.
+* Buttons such as **Log visit**, **Move date** and **Add** write the first words of the message.
+* Says so when nothing was saved, and gives the text back when a request fails.
 
-* **Interaction Form**
-
-  * Automatically populated by the AI response.
-  * Displays extracted interaction data such as:
-
-    * HCP Name
-    * Interaction Date
-    * Interaction Time
-    * Discussion Topics
-    * Materials Shared
-    * Sentiment
-    * Follow-up Actions
-    * Key Outcomes
+> Dictation uses the speech recognition of the browser. Chrome sends the recording to Google for this. In a browser without speech recognition the button is hidden.
 
 ---
 
@@ -54,11 +47,13 @@ Frontend technologies used:
 * **React 18**
 * **Redux Toolkit** (state management)
 * **React Redux**
+* **React Router** (pages and addresses)
 * **Axios** (API communication)
-* **CSS** for styling
+* **CSS** for styling, with the font **Figtree**
 
 Testing utilities included:
 
+* Jest
 * React Testing Library
 * Jest DOM
 
@@ -71,66 +66,26 @@ Main project structure:
 ```
 frontend/
 ├── package.json
-├── src/
-│ ├── App.jsx
-│ ├── index.js
-│ ├── redux/
-│ │ ├── store.js
-│ │ └── interactionsSlice.js
-│ ├── components/
-│ │ ├── InteractionForm.jsx
-│ │ └── AIChatPanel.jsx
-│ └── App.css
+├── public/                       # page frame, icons, preview picture, robots.txt, sitemap.xml
+└── src/
+    ├── index.js                  # starts the app
+    ├── App.jsx                   # header, page and assistant
+    ├── App.css                   # colours, text sizes, buttons and cards for every page
+    ├── api.js                    # all requests to the backend
+    ├── helpers.js                # dates, follow-ups, who to see first, the report
+    ├── useDictation.js           # speech to text
+    ├── usePageHead.js            # title and description of every page
+    ├── pages/                    # one file per page
+    ├── components/               # AssistantPanel, InteractionList, InteractionRecord, …
+    ├── photos/
+    ├── redux/
+    │   ├── store.js
+    │   ├── interactionsSlice.js  # the saved interactions, the last change, Undo
+    │   └── chatSlice.js          # the chat with the assistant
+    ├── App.test.js               # what a user does and sees
+    ├── helpers.test.js           # the rules for dates, follow-ups, the report and the spreadsheet
+    └── usePageHead.test.js       # index.html, sitemap.xml and usePageHead.js say the same
 ```
-
-### Core Components
-
-**AIChatPanel.jsx**
-
-* Chat interface for communicating with the AI assistant
-* Sends prompts to:
-
-```
-POST /agent/chat
-```
-
-* Receives structured data from backend and updates Redux state
-
----
-
-**InteractionForm.jsx**
-
-Displays the **CRM interaction form**.
-
-Fields are automatically populated from AI extracted data including:
-
-* HCP Name
-* Date
-* Time
-* Topics Discussed
-* Materials Shared
-* Sentiment
-* Follow-up Actions
-
-The form reflects the **latest AI-generated interaction state** stored in Redux.
-
----
-
-**Redux Store**
-
-Redux manages global state for the interaction form.
-
-```
-redux/
- ├── store.js
- └── interactionsSlice.js
-```
-
-Responsibilities:
-
-* Store extracted interaction fields
-* Update form fields when AI response arrives
-* Maintain consistent application state
 
 ---
 
@@ -140,16 +95,16 @@ The frontend communicates with the backend AI agent using **Axios**.
 
 Example request flow:
 
-1. User enters message in **AIChatPanel**.
+1. User enters a message in the **assistant**.
 
 Example prompt:
 
 > I met Dr Smith today at 3 PM to discuss Product X efficiency. I shared brochures and the response was positive. We will follow up on 25 March.
 
-2. Frontend sends request to backend:
+2. Frontend sends the message to the backend:
 
 ```
-POST http://localhost:8000/agent/chat
+POST /agent/chat
 ```
 
 3. Backend AI agent:
@@ -158,7 +113,39 @@ POST http://localhost:8000/agent/chat
 * Saves interaction to database
 * Returns the saved record and a message that says what was saved
 
-4. Redux updates form fields automatically, and the chat shows the message.
+4. Frontend loads all records again and opens the one that was just saved:
+
+```
+GET /tools/interactions
+```
+
+The page shows what is in the database, and not what the message says. So a record that was not saved can never look like a saved one.
+
+5. **Undo** sends the old values back:
+
+```
+PUT /tools/edit-interaction
+```
+
+---
+
+## Search Engines and Link Previews
+
+`/` and `/about` are for search engines. Each has its own title and description, and both are in `public/sitemap.xml`. All other pages show visits, so they ask search engines not to list them (`noindex`).
+
+* `src/usePageHead.js` sets the title, description and canonical address of every page.
+* `public/index.html` has the words and the picture that LinkedIn or WhatsApp show when somebody shares the link, and the same facts as structured data ([schema.org](https://schema.org/WebApplication)).
+* For another web address, replace `ai-first-hcp-interaction-crm.vercel.app` in `src/usePageHead.js` and in `index.html`, `robots.txt` and `sitemap.xml` in `public/`.
+
+---
+
+## Design Rules
+
+* One font, **Figtree**. Its files are part of the project, so nothing is loaded from another server.
+* Text is 14 px or larger (12 px only in the menu of a phone), with a contrast of at least 4.5 to 1.
+* Yellow belongs to the assistant: its button, and every value that it wrote.
+* On touch screens, buttons are at least 44 px high, so they are easy to press with a finger.
+* Every page has one main heading, and a link that lets keyboard users skip the menu.
 
 ---
 
@@ -180,16 +167,12 @@ npm install
 
 ---
 
-### 2 Run the Development Server
+### 2 Environment Variables
 
-```
-npm start
-```
+Create `frontend/.env` (not committed) with the address of the backend:
 
-Application runs at:
-
-```
-http://localhost:3000
+```env
+REACT_APP_BACKEND_URL=http://localhost:8000
 ```
 
 ---
@@ -204,19 +187,45 @@ Start backend:
 uvicorn app.main:app --reload
 ```
 
-Backend URL:
+---
+
+### 4 Run the Development Server
 
 ```
-http://localhost:8000
+npm start
+```
+
+Application runs at:
+
+```
+http://localhost:3000
 ```
 
 ---
 
-### 4 Run the Tests
+### 5 Run the Tests
 
 ```
 npm test
 ```
+
+---
+
+## Photos
+
+All photos are free to use under the [Unsplash License](https://unsplash.com/license). They were cropped, and their colours slightly changed. In the photo for calls, the name on the coat is covered.
+
+| Page | Photographer |
+|------|--------------|
+| [Today](https://unsplash.com/photos/MJmsLpeHPfg) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
+| [Doctors](https://unsplash.com/photos/AB0r9z7eRYg) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
+| [One doctor](https://unsplash.com/photos/xDNwySMfR5I) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
+| [Interactions](https://unsplash.com/photos/2kopEHjST-g) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
+| [Meeting](https://unsplash.com/photos/J5UTvRgse7Q) | [Nappy](https://unsplash.com/@nappystudio) |
+| [Call](https://unsplash.com/photos/L8tWZT4CcVQ) | [National Cancer Institute](https://unsplash.com/@nci) |
+| [Email](https://unsplash.com/photos/FQQoUPVb_1c) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
+| [Conference](https://unsplash.com/photos/1-aA2Fadydc) | [Quilia](https://unsplash.com/@heyquilia) |
+| [Report](https://unsplash.com/photos/8WYkI3cEZm8) | [Vitaly Gariev](https://unsplash.com/@silverkblack) |
 
 ---
 
@@ -235,6 +244,7 @@ Full-Stack & AI Developer
 ![React](https://img.shields.io/badge/Library-React-blue?logo=react)
 ![Redux](https://img.shields.io/badge/State-Redux_Toolkit-purple?logo=redux)
 ![React Redux](https://img.shields.io/badge/State_Management-React_Redux-purple)
+![React Router](https://img.shields.io/badge/Routing-React_Router-red?logo=reactrouter)
 ![Axios](https://img.shields.io/badge/API-Axios-green)
 ![CSS](https://img.shields.io/badge/Style-CSS-blue?logo=css3)
 ![Status](https://img.shields.io/badge/Project-Active-brightgreen)
