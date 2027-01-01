@@ -67,6 +67,7 @@ def health_check():
 # Request schema
 class ChatRequest(BaseModel):
     message: str
+    today: date | None = None  # the day where the user is. The server can still have yesterday
 
 
 # One tool at a time, so "latest" can mean the row that was logged just before.
@@ -106,7 +107,7 @@ def agent_chat(body: ChatRequest):
         # Send message to LangGraph agent
         for state in compiled_graph.stream(
             {"messages": [{"role": "user", "content": body.message}]},
-            AGENT_CONFIG,
+            {**AGENT_CONFIG, "configurable": {"today": body.today or date.today()}},
             stream_mode="values",
         ):
             messages = state["messages"]

@@ -9,7 +9,7 @@ import json
 import re
 import threading
 from dotenv import load_dotenv
-from datetime import datetime
+from datetime import date
 
 load_dotenv()
 
@@ -72,8 +72,8 @@ def name_words(name: str) -> set[str]:
 # -------------------------
 # Helper: Extract JSON
 # -------------------------
-def extract_fields_from_prompt(prompt: str, saved_doctor: str = ""):
-    today = datetime.now().strftime("%Y-%m-%d")
+def extract_fields_from_prompt(prompt: str, today: date | None = None, saved_doctor: str = ""):
+    today = today or date.today()
 
     system_prompt = f"""
 Today is {today}.

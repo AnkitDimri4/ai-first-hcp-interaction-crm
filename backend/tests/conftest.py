@@ -77,14 +77,22 @@ def db(engine):
 
 @pytest.fixture
 def chat(monkeypatch):
-    """Send a message to /agent/chat. `script` is what the model does, `extracted` the fields it finds."""
+    """Send a message to /agent/chat. `script` is what the model does, `extracted` the fields it finds.
 
-    def send(message, script, extracted=None):
+    `send.prompts` is what Groq was asked to read the fields from.
+    """
+
+    def send(message, script, extracted=None, **more):
         reply = {"choices": [{"message": {"content": json.dumps(extracted or {})}}]}
 
+        def groq(_, request):
+            send.prompts.append(json.loads(request.read())["messages"])
+            return httpx.Response(200, json=reply)
+
+        send.prompts = []
         send.model = StandInModel(script)
         monkeypatch.setattr(graph, "llm_with_tools", send.model)
-        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda *_: httpx.Response(200, json=reply))
-        return TestClient(app, raise_server_exceptions=False).post("/agent/chat", json={"message": message})
+        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", groq)
+        return TestClient(app, raise_server_exceptions=False).post("/agent/chat", json={"message": message, **more})
 
     return send

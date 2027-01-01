@@ -89,14 +89,14 @@ function send(text) {
   clickButton("Send");
 }
 
-// Every test runs on 15 January 2027. Only the date is fixed: with Jest's fake timers,
-// one failed test makes the next ones fail too
+// Every test runs on 15 January 2027 at 2 AM. In India, that is still 14 January in UTC.
+// Only the date is fixed: with Jest's fake timers, one failed test makes the next ones fail too
 beforeAll(() => {
   const RealDate = Date;
 
   global.Date = class extends RealDate {
     constructor(...parts) {
-      super(...(parts.length > 0 ? parts : [2027, 0, 15, 10]));
+      super(...(parts.length > 0 ? parts : [2027, 0, 15, 2]));
     }
   };
 });
@@ -218,6 +218,33 @@ describe("the assistant", () => {
     act(() => microphone.onerror({ error: "not-allowed" }));
     expect(screen.getByRole("alert")).toHaveTextContent("The microphone is blocked");
     delete window.webkitSpeechRecognition;
+  });
+
+  // Safari on the iPhone reports the error, but never that the dictation has ended
+  test("stops listening and gives the reason when speech recognition is not allowed", async () => {
+    let microphone;
+    window.webkitSpeechRecognition = function () {
+      microphone = this;
+      this.start = () => {};
+    };
+
+    await openPage("/", [SMITH]);
+    clickButton("Dictate");
+    expect(screen.getByRole("button", { name: "Listening…" })).toBeInTheDocument();
+
+    act(() => microphone.onerror({ error: "service-not-allowed" }));
+    expect(screen.getByRole("button", { name: "Dictate" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Speech recognition is not allowed");
+    delete window.webkitSpeechRecognition;
+  });
+
+  test("sends the visitor's own day with the message", async () => {
+    await openPage("/", [SMITH]);
+    nextAnswer("Saved.");
+    send("I met Dr Smith today");
+    await screen.findByText("Saved.");
+
+    expect(axios.post.mock.calls[0][1]).toEqual({ message: "I met Dr Smith today", today: "2027-01-15" });
   });
 });
 
