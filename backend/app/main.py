@@ -1,10 +1,15 @@
 import os
+from datetime import date
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.database import Base, engine
+from app.demo_visits import demo_visits
+from app.models.interaction import Interaction
 from app.routes import tools as legacy_tools
 from app.agent.graph import compiled_graph
 
@@ -27,9 +32,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Create database tables. Without a database the form filling still works, so say so and carry on
+
+def prepare_database(engine):
+    """Create the table. The public demo also deletes what visitors saved and starts with the made-up visits."""
+
+    is_demo = os.getenv("RESET_TO_DEMO_DATA") == "true"
+
+    with engine.begin() as connection:  # all or nothing
+        if is_demo:
+            Base.metadata.drop_all(connection)
+
+        Base.metadata.create_all(connection)
+
+        if is_demo:
+            connection.execute(insert(Interaction), demo_visits(date.today()))
+
+
+# Without a database the assistant still answers, so say so and carry on
 try:
-    Base.metadata.create_all(bind=engine)
+    prepare_database(engine)
 except SQLAlchemyError as err:
     print(f"Database not reachable, interactions can't be saved: {type(err).__name__}")
 
@@ -101,7 +122,7 @@ def agent_chat(body: ChatRequest):
 
     # The chat goes by what the tools saved, not by what the model says
     if saved:
-        reply_text = "\n".join([*map(describe, saved), "The form shows the saved record."])
+        reply_text = "\n".join([*map(describe, saved), "The page shows the saved record."])
 
         # The model's words are only needed for the rest: an answer, or a tool that failed
         if len(saved) < sum(m.type == "tool" for m in messages) and messages[-1].type == "ai":
@@ -109,7 +130,7 @@ def agent_chat(body: ChatRequest):
     else:
         reply_text = f"{messages[-1].text}\n\nℹ️ Nothing was saved or changed.".strip()
 
-    # Without a database there is no saved row, but the form can still show what the AI understood
+    # Without a database there is no saved row. Then `fields` is what the AI understood
     shown = saved or results
 
     return {

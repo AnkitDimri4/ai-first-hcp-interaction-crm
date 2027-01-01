@@ -5,7 +5,7 @@
 
 This repository contains the **FastAPI** backend for the **AI-First HCP Interaction CRM**, an intelligent Customer Relationship Management system designed for Life Sciences field representatives to log and manage interactions with Healthcare Professionals (HCPs).
 
-The system follows an **AI-First workflow**, where the user does **not manually fill the interaction form**. Instead, the user communicates with an **AI assistant**, which extracts information from natural language and automatically populates the CRM form fields.
+The system follows an **AI-First workflow**, where the user does **not fill in a form**. Instead, the user communicates with an **AI assistant**, which extracts information from natural language and saves it as a CRM record.
 
 > This project was developed as part of the Python Developer Internship assessment at **AIVOA**.
 <img width="403" height="461" alt="image" src="https://github.com/user-attachments/assets/dc1d6967-39ae-4dd2-a7a7-5dcf718f35a4" />
@@ -35,9 +35,9 @@ High-level flow:
    - `add_followup`
    - `update_materials`
 3. Tools read/write the `hcp_interactions` table in PostgreSQL.
-4. Backend returns a `reply` for the chat and `fields` for the React form:
+4. Backend returns a `reply` for the chat and `fields` for the React page:
    - `reply` lists what the tools really saved. If they saved nothing, it is the model's answer and a line that says so.
-   - `fields` is the saved row, so the form shows what is in the database. It is `{}` when there is nothing new to show.
+   - `fields` is the saved row. The page uses it to find and open the record. It is `{}` when there is nothing new to show.
 
 Main backend layout:
 
@@ -48,8 +48,9 @@ backend/
 │   ├── db/           # DB engine/session (database.py)
 │   ├── models/       # SQLAlchemy models (interaction.py)
 │   ├── routes/       # Tool helpers (tools.py)
+│   ├── demo_visits.py  # Made-up visits for a public demo
 │   └── main.py       # FastAPI app + /agent/chat
-├── tests/            # Tests for /agent/chat and the tools
+├── tests/            # Tests for /agent/chat, the tools and the demo visits
 ├── requirements.txt
 ├── requirements-dev.txt  # requirements.txt + what the tests need
 └── README.md
@@ -67,7 +68,7 @@ Example prompt:
 
 > I met Dr Smith today at 3 PM to discuss Product X efficiency. John from marketing also attended, I shared brochures, the response was positive, and we will follow up on 25 March.
 
-The backend + agent extract all fields and store a complete `hcp_interactions` row; the form is filled automatically.
+The backend + agent extract all fields and store a complete `hcp_interactions` row, and the page opens it.
 
 ## Setup
 
@@ -114,7 +115,9 @@ DATABASE_URL=postgresql://user:password@localhost:5432/hcp_crm
 
 You can add a safe `backend/.env.example` with placeholder values.
 
-> Note: Render deletes a free PostgreSQL database about six weeks after it was created (30 days, then 14 days of grace). Without a database the form is still filled, but nothing can be saved and `GET /tools/interactions` returns 500. For a live server, use a free plan without a time limit, such as Neon.
+For a public demo, add `RESET_TO_DEMO_DATA=true`. Every time the server starts, it **deletes all interactions** and saves 19 made-up visits with 9 doctors. Their dates count from today, so the demo never looks old, and what visitors typed in does not stay. Leave it out everywhere else.
+
+> Note: Render deletes a free PostgreSQL database about six weeks after it was created (30 days, then 14 days of grace). Without a database the assistant still answers, but nothing can be saved and `GET /tools/interactions` returns 500. For a live server, use a free plan without a time limit, such as Neon.
 
 ### 3. Run the Server
 
